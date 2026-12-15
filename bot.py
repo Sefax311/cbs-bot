@@ -49,7 +49,7 @@ def kariyernet(kw):
             yield "kariyer.net", up.urljoin("https://www.kariyer.net", a["href"].split("?")[0]), title, ""
 
 
-SOURCES = [linkedin, kariyernet]
+SOURCES = [linkedin]
 
 
 def send_telegram(text):
