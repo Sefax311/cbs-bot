@@ -8,7 +8,8 @@ from bs4 import BeautifulSoup
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
-KEYWORDS = ["coğrafi bilgi sistemleri", "CBS uzmanı", "GIS", "CBS"]
+TEST = os.environ.get("TEST", "") == "1"
+KEYWORDS = ["coğrafi bilgi sistemleri", "CBS uzmanı", "GIS", "harita mühendisi"]
 LOCATION = "Turkey"
 SEEN_FILE = "seen.json"
 HEADERS = {
@@ -19,9 +20,10 @@ HEADERS = {
 
 
 def linkedin(kw):
+    window = "r604800" if TEST else "r3600"  # test: son 1 hafta, normal: son 1 saat
     url = (
         "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?"
-        + up.urlencode({"keywords": kw, "location": LOCATION, "f_TPR": "r3600", "start": 0})
+        + up.urlencode({"keywords": kw, "location": LOCATION, "f_TPR": window, "start": 0})
     )
     r = requests.get(url, headers=HEADERS, timeout=20)
     r.raise_for_status()
@@ -68,7 +70,13 @@ def main():
     for source in SOURCES:
         for kw in KEYWORDS:
             try:
-                for site, link, title, company in source(kw):
+                items = list(source(kw))
+                print(f"{source.__name__} / {kw}: {len(items)} ilan bulundu")
+                if TEST:
+                    for site, link, title, company in items[:1]:
+                        send_telegram(f"🧪 TEST ({site})\n{title}\n{company}\n{link}")
+                    continue
+                for site, link, title, company in items:
                     if link in seen:
                         continue
                     seen.add(link)
@@ -78,6 +86,9 @@ def main():
                     send_telegram(f"🗺️ Yeni ilan ({site})\n{title}\n{company}\n{link}")
             except Exception as e:
                 print(f"[{source.__name__}/{kw}] hata: {e}", file=sys.stderr)
+    if TEST:
+        print("Test modu bitti, seen.json değiştirilmedi.")
+        return
     json.dump(sorted(seen), open(SEEN_FILE, "w"), ensure_ascii=False)
     print(f"Bitti. Yeni ilan: {new_count}")
 
